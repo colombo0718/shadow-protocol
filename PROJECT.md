@@ -22,7 +22,9 @@
 
 ## 線上 Live Demo
 
-🕹️ <https://shadow-protocol-bice.vercel.app/>
+🕹️ <https://strategy-space.leaflune.org/shadow-protocol/>（正式對外網址，由 SS 站掛在子路徑；2026-12-15 起）
+　　底層仍是 Cloudflare Pages 直接上傳：<https://shadow-protocol-2rw.pages.dev/>（預設網址，部署目標不變）。舊的 Vercel 網址已不再使用。
+　　注意：兩個網址的 localStorage 不互通（通關進度 `sp_cleared` 各存各的）；專案內連結一律用相對路徑，才能掛在子路徑下。
 
 ---
 
@@ -35,8 +37,12 @@ shadow-protocol/
 ├── README.md       對外介紹（給玩家 / 訪客）
 ├── TODO.md         待辦 + ⬡ MM 同步表
 ├── cover.png       封面圖
-├── index.html      主遊戲入口（current）
-├── cyberBlockly.html   Blockly 編輯器頁面
+├── index.html      關卡選擇畫面（章節 / 手動·二周目 / 10 關進度）— 玩家入口
+├── game.html       實戰引擎（Konva）：移動 / 燈泡光區遮擋 / 踏光暴露 / 過關存檔
+├── dev.html        腳本模式開發版（Blockly + 守衛 AI 手電筒·巡邏沙盒）
+├── editor.html     關卡編輯器（「佈防模式」，匯出同 schema JSON）
+├── campaign.js     關卡資料 CAMPAIGN registry（官方關卡 / 佈防 / PvP 共用 schema）
+├── cyberBlockly.html   Blockly 編輯器頁面（早期實驗）
 ├── show-grid.html  網格除錯頁
 │
 ├── docs/           硬約束文件（規格、改了會壞）
@@ -73,7 +79,21 @@ shadow-protocol/
 ### 聽覺系統
 聲音穿牆傳播、不同動作不同聲源半徑、可洩露位置也可製造誘餌。
 
-### 三種控制模式
+### 四個週目（2026-12-18 定案，`?mode=` 參數）
+
+| 週目 | mode | 篇名 | 玩法 |
+|---|---|---|---|
+| 一週目 | `play` 🕹️ | 遊玩篇 | 控制區／鍵盤按了就動，不限次數 |
+| 二週目 | `command` 📟 | 指令篇 | 鍵盤區打字、一次送出整串 `run("AWWD")`，每關有送出次數限制 |
+| 三週目 | `script` | 腳本篇 | Blockly 積木寫腳本 |
+| 四週目 | `ai` | 智能篇 | 尚未開放。一份通用決策檔（給 Kev）從第 1 關連續打到第 50 關，評通關率；規格見 [`docs/SP四週目_通用決策檔規格.md`](docs/SP四週目_通用決策檔規格.md) |
+
+介面按鈕分三類：鍵盤（打字，僅指令篇）／控制（動到忍者，有時間戳）／系統（`list() info(x,y) story() mission() status() help() clear() reset() exit()`，不動遊戲世界、不加時間戳）。左欄資訊都有對應的終端機指令（匿名線人＝`story()`、任務＝`mission()`、觀測資訊＝`list()`、物件說明＝`info(x,y)`），手機直立時左欄整欄隱藏。
+
+### 劇情（`js/story.js`）
+匿名線人負責講故事：我們是「俠盜」，只偷證據、不拿錢、不破壞、不留後門（三行規，每章第 1 關顯示），反派是偷看小朋友東西賺錢的公司（第一章「偷聽鳥科技」、第二章「亮眼遊戲」）。20 關的劇情文字在 `js/story.js`（初稿，由 colombo 定稿）；玩法提示仍是 `campaign.js` 的 `hint`，顯示在「任務」卡片。對象是中小學生。
+
+### 早期三種控制模式（舊紀錄）
 
 | 模式 | 說明 | 提示符 |
 |------|------|--------|
@@ -85,9 +105,16 @@ shadow-protocol/
 
 ## 開發現況
 
-- **MVP v0.1**：直控模式 + 開燈環境 + 10×10 網格、可移動 / 熄燭 / 撿卷 / 抵達出口
-- **規格詳見** [`docs/ShadowProtocol_MVP_v0.1.md`](docs/ShadowProtocol_MVP_v0.1.md)
-- **Live Demo** 部署在 Vercel（[shadow-protocol-bice.vercel.app](https://shadow-protocol-bice.vercel.app/)）
+> 最後同步：2026-07-17（依實際程式碼、非文件推測）。**本節是舊紀錄**，最新現況（Junior／Senior 範圍、已完成與未完成項目）見 [`docs/SP版本規劃_Junior與Senior.md`](docs/SP版本規劃_Junior與Senior.md) §四。
+
+- **可玩關卡**：第一章 10 關已建置（`campaign.js`）—— 忍者潛入偷卷軸、避燈泡光區、算最短解 ⭐
+- **實戰引擎** `game.html`：Konva 繪製、Bresenham 光線遮擋的燈泡光區、踏光即暴露、步數 vs `minSteps` 評比、`sp_cleared` localStorage 存進度
+- **關卡選擇** `index.html`：章節列表 + 10 關進度點 + 手動 / 二周目切換
+- **關卡編輯器** `editor.html`（佈防模式）：可視化編關、匯出同 schema JSON
+- **腳本模式** `dev.html`：Blockly 積木 + 守衛 AI（手電筒 / 巡邏 / FOV）沙盒，開發中
+- **schema 野心**：`campaign.js` 一份 schema 通吃 官方關卡 / 佈防編輯 / PvP 攻城篇分享碼 / BFS 安全係數評估器；已預留 `guards / lasers / smoke / packet` 欄位（第一章關卡尚未用到、玩法未全接線）
+- **歷史里程碑**：MVP v0.1（直控 + 開燈 + 撿卷過關）已達成，規格封存於 [`docs/ShadowProtocol_MVP_v0.1.md`](docs/ShadowProtocol_MVP_v0.1.md)（階段性目標、不再更動）
+- **Live Demo**：[strategy-space.leaflune.org/shadow-protocol](https://strategy-space.leaflune.org/shadow-protocol/)（底層 Cloudflare Pages）
 
 ---
 
@@ -123,7 +150,7 @@ Curriculum Curator → 100 關按難度排序、形成階梯
 
 ## 已知坑 / 注意事項
 
-- `index.html` 跟 `archive/index_20260401.html` 內容完全相同（後者是備份）
+- `archive/index_20260401.html` 是舊的 Blockly 開發版（與 `dev.html` 同源），**非**現行 `index.html`——現行 `index.html` 已改為關卡選擇畫面
 - `archive/LL_Universe_MasterPlan_v1.md` 是舊版 LL 總藍圖、**已過時**、最新版請去 `matrix-manager/UNIVERSE.md`
 - `CLAUDE.md` 從 `matrix-manager/CLAUDE.md` 同步複製、不可自己改寫
 
@@ -131,9 +158,11 @@ Curriculum Curator → 100 關按難度排序、形成階梯
 
 ## 部署
 
-- 平台：**Vercel**（不在 CF Pages、因為 Vercel 對 SPA 友善）
-- 自動部署：push to `master` → 自動更新 Live Demo
-- 預覽：dev branch 也會有 Preview URL
+- 平台：**Cloudflare Pages，直接上傳（direct upload）**，不是 git 連動、不在 Vercel。
+- **部署指令：`python tools/deploy.py`**（先 `--dry-run` 看清單）。它只把「遊戲本體」（選單、遊戲、編輯器、關卡資料、圖示與字體、固定版本函式庫、封面）複製到 `.deploy/` 再上傳。
+- **絕對不要用 `wrangler pages deploy .`**：Pages 直接上傳會公開整個資料夾所有檔案（`.assetsignore` 無效），包含 CLAUDE.md、docs/、notes/、archive/ 等內部文件。要公開新檔案，改 `tools/deploy.py` 的 `PUBLIC` 清單。
+- 版控：本機 git（2026-12-02 起，尚無 GitHub 遠端）；重構前快照標籤 `pre-refactor`。
+- 改完程式先跑回歸：`python tools/regress.py`（說明見 `tools/README.md`）。第三方函式庫固定版本、放在 `vendor/`（見 `vendor/README.md`），遊戲不依賴外部網站。
 
 ---
 
@@ -148,6 +177,7 @@ Curriculum Curator → 100 關按難度排序、形成階梯
 
 ## 相關文件
 
+- **版本規劃（Junior＝書籍版範圍＋大 MVP／Senior）**：[`docs/SP版本規劃_Junior與Senior.md`](docs/SP版本規劃_Junior與Senior.md)
 - MVP 規格：[`docs/ShadowProtocol_MVP_v0.1.md`](docs/ShadowProtocol_MVP_v0.1.md)
 - 世界觀總覽：[`notes/Shadow_Protocol_世界觀與系統總覽.md`](notes/Shadow_Protocol_世界觀與系統總覽.md)
 - 白皮書 v2：[`notes/Shadow_Protocol_Whitepaper_v2.0.md`](notes/Shadow_Protocol_Whitepaper_v2.0.md)

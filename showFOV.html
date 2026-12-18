@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="assets/openmoji/1F977.svg">
+<title>Shadow Protocol · FOV 示範</title>
+<style>
+  :root{ --green:#0f0; --green-dim:#0a0; --mint:#d8ffd6; --cyan:#0ff; --magenta:#f0f; --yellow:#ff0; --bg:#0a0a0b; }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{ background:radial-gradient(1000px 560px at 50% -12%, #17181a 0%, var(--bg) 60%); color:var(--mint);
+    min-height:100vh; display:flex; flex-direction:column; align-items:center; gap:12px; padding:16px;
+    font-family: ui-sans-serif, system-ui, "Noto Color Emoji","Segoe UI Emoji", Arial; }
+  .bar{ display:flex; gap:16px; align-items:center; font-size:13px; flex-wrap:wrap; justify-content:center }
+  .bar a{ color:#7fce9e; text-decoration:none; border:1px solid var(--green-dim); border-radius:6px; padding:4px 10px }
+  .bar a:hover{ border-color:var(--green); color:var(--green) }
+  .bar .nm{ color:var(--green); font-weight:700; letter-spacing:1px }
+  .bar .st{ font-family:ui-monospace,monospace; color:#7fce9e }
+  .bar .st b{ color:var(--yellow) }
+  .bar label{ display:flex; align-items:center; gap:6px; cursor:pointer }
+  .wrap{ position:relative }
+  #stage{ border:1px solid var(--green); box-shadow:0 0 22px rgba(0,255,0,.2); border-radius:6px }
+  #banner{ position:absolute; inset:0; display:none; flex-direction:column; align-items:center; justify-content:center;
+    gap:12px; background:rgba(0,0,0,.62); border-radius:6px; text-align:center }
+  #banner .big{ font-size:40px; font-weight:800; letter-spacing:4px }
+  #banner.win .big{ color:var(--cyan); text-shadow:0 0 18px var(--cyan) }
+  #banner.lose .big{ color:var(--magenta); text-shadow:0 0 18px var(--magenta) }
+  #banner .btns{ display:flex; gap:10px }
+  #banner button{ background:#202327; border:1px solid var(--green); color:var(--green); border-radius:7px; padding:7px 14px; font-size:14px; cursor:pointer }
+  #banner button:hover{ box-shadow:0 0 10px rgba(0,255,0,.4) }
+  .pad{ display:grid; grid-template-columns:repeat(3,50px); grid-template-rows:repeat(2,50px); gap:6px }
+  .pad .sp{ visibility:hidden }
+  button.key{ width:50px;height:50px;border-radius:10px;cursor:pointer;background:#202327;color:var(--green);
+    border:1px solid #15c15c99;font-size:20px;font-weight:700;transition:.12s }
+  button.key:hover{ border-color:var(--green); box-shadow:0 0 10px rgba(0,255,0,.4) }
+  .hint{ color:#5a8f6e; font-size:12px; text-align:center; max-width:560px }
+  #infoBox{ min-height:44px; max-width:560px; text-align:center; font-size:13px; color:var(--mint);
+    border:1px solid var(--green-dim); border-radius:8px; padding:8px 14px; background:#202327; }
+  #infoBox b{ color:var(--yellow) }
+  #infoBox .tag{ color:#7fce9e; font-size:11px; display:block; margin-top:3px }
+  img.moji{ width:1.4em; height:1.4em; vertical-align:-0.3em; }
+</style>
+<script src="vendor/konva-9.3.22.min.js"></script>
+<script src="campaign.js"></script>
+</head>
+<body>
+  <div class="bar">
+    <a href="index.html">← 選單</a>
+    <span class="nm">FOV 示範</span>
+    <span id="lvName" class="st">—</span>
+    <span class="st">步數 <b id="steps">0</b></span>
+    <label><input type="checkbox" id="fovToggle" checked> 顯示視錐外框</label>
+  </div>
+  <div class="wrap">
+    <div id="stage"></div>
+    <div id="banner">
+      <div class="big"></div>
+      <div class="msg" style="color:#cfe;font-size:13px"></div>
+      <div class="btns"></div>
+    </div>
+  </div>
+  <div class="pad" style="grid-template-columns:repeat(3,50px);grid-template-rows:50px">
+    <button class="key" data-a="left">↺</button>
+    <button class="key" data-a="forward">↑</button>
+    <button class="key" data-a="right">↻</button>
+  </div>
+  <div id="infoBox">點擊地圖上任一格，看看那是什麼、對應真實資安世界的什麼概念。</div>
+  <div class="hint">
+    相對控制：↑／W＝前進（沿目前面向移動一格，不轉向）；←／A＝左轉 90°；→／D＝右轉 90°（都只轉向、不移動）。
+    青色外框＝忍者視覺範圍（扇形 90°、距離 3、受牆遮擋，複製自 dev.html 的 computeFOVHard 演算法，範圍縮小版），
+    畫法照 dev.html 的 drawRegionOutline：只畫範圍外緣、地圖本身全程保持完全可見，不做黑幕遮蓋。燈泡光區
+    （危險判定）邏輯跟正式 game.html 完全一樣，不受 FOV 影響。右上角可切換外框顯示。
+    滑鼠移到格子上會有黃色游標框（照 dev.html 的 hoverRect），點擊會留下發光選取框（selectRect），
+    下方會顯示該格的說明。
+  </div>
+
+<script>
+// ── 讀關卡（跟 game.html 共用 campaign.js，同一份資料）──
+const q = new URLSearchParams(location.search);
+const CH = +(q.get("ch")||1), LV = +(q.get("lv")||1);
+const KEY = `${CH}-${LV}`;
+const L = (typeof CAMPAIGN!=="undefined") ? CAMPAIGN[KEY] : null;
+
+const WALL='wall', BULB='bulb', DATA='data', NINJA='ninja';
+
+if(!L){
+  document.getElementById("lvName").textContent = `CH.${CH}-${LV}`;
+  document.body.insertAdjacentHTML("beforeend",
+    `<div style="color:#ffb;margin-top:20px">本關尚未建置（campaign.js 沒有 "${KEY}"）。<br><a href="index.html" style="color:#0f0">← 回選單</a></div>`);
+  throw new Error("no level "+KEY);
+}
+
+const COLS=L.grid.cols, ROWS=L.grid.rows;
+// 格子大小固定（照 dev.html：CELL=40 不隨地圖縮放），畫布跟著地圖尺寸長大
+const CELL = 40;
+const W=COLS*CELL, H=ROWS*CELL;
+const wallSet = new Set(L.walls.map(w=>w[0]+","+w[1]));
+const isWall=(x,y)=> wallSet.has(x+","+y);
+const inB=(x,y)=> x>=0&&x<COLS&&y>=0&&y<ROWS;
+
+// ── 燈泡光區（跟 game.html 完全一致，危險判定不受 FOV 影響）──
+function lineCells(x0,y0,x1,y1){ const c=[];let dx=Math.abs(x1-x0),sx=x0<x1?1:-1,dy=-Math.abs(y1-y0),sy=y0<y1?1:-1,e=dx+dy,x=x0,y=y0;
+  while(true){ if(!(x===x0&&y===y0)&&!(x===x1&&y===y1))c.push([x,y]); if(x===x1&&y===y1)break; const e2=2*e; if(e2>=dy){e+=dy;x+=sx;} if(e2<=dx){e+=dx;y+=sy;} } return c; }
+const litSet = new Set();
+for(const b of L.bulbs){
+  for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++){
+    if(isWall(x,y)) continue;
+    if(Math.hypot(x-b.x,y-b.y)-0.3 > b.r) continue;
+    if(lineCells(b.x,b.y,x,y).some(([cx,cy])=>isWall(cx,cy))) continue;
+    litSet.add(x+","+y);
+  }
+}
+const isLit=(x,y)=> litSet.has(x+","+y);
+
+// ── FOV 視錐（簡化版：只留視覺，90°／3格，複製自 dev.html computeFOVHard，砍掉聽覺/夜視）──
+const DEG2RAD = Math.PI/180;
+function normAngleRad(a){ return Math.atan2(Math.sin(a), Math.cos(a)); }
+const FOV_ANGLE = 90, FOV_RANGE = 3;
+function computeFOV(cx, cy, dirDeg, angleDeg, radius){
+  const facingRad = dirDeg * DEG2RAD;
+  const halfAngle = (angleDeg*DEG2RAD)/2;
+  const EPS = 1e-9;
+  const out = new Set();
+  // 忍者自己那格刻意不算進範圍內（照 dev.html includeStart:false），
+  // 這樣外框會在自己格子周圍留一圈邊界縫，讓人物框剛好疊上去蓋住
+  for(let y=cy-radius; y<=cy+radius; y++){
+    for(let x=cx-radius; x<=cx+radius; x++){
+      if(!inB(x,y)) continue;
+      if(x===cx && y===cy) continue;
+      const dx=(x+0.5)-(cx+0.5), dy=(y+0.5)-(cy+0.5);
+      const dist=Math.hypot(dx,dy);
+      if(dist-0.3 > radius+EPS) continue;
+      const theta=Math.atan2(dy,dx);
+      if(Math.abs(normAngleRad(theta-facingRad)) > halfAngle+EPS) continue;
+      const path=lineCells(cx,cy,x,y);
+      let blocked=false;
+      let px=cx, py=cy;
+      for(const [nx,ny] of path){
+        // 對角轉角規則：斜角跨格時，兩側正交鄰格都不透明才算被擋
+        if(nx!==px && ny!==py){
+          if((isWall(px,ny)) || (isWall(nx,py))){ blocked=true; break; }
+        }
+        if(isWall(nx,ny)){ out.add(nx+","+ny); blocked=true; break; }
+        px=nx; py=ny;
+      }
+      if(!blocked) out.add(x+","+y);
+    }
+  }
+  return out;
+}
+// dir(0/2/4/6=E/S/W/N) 轉角度
+const dirToDeg = {0:0, 2:90, 4:180, 6:270};
+
+// ── Konva ──
+const stage=new Konva.Stage({container:"stage",width:W,height:H});
+const gridL=new Konva.Layer({listening:false}), lightL=new Konva.Layer({listening:false});
+const propsL=new Konva.Layer({listening:false}), unitL=new Konva.Layer({listening:false});
+const fovOutlineL=new Konva.Layer({listening:false});
+const cursorL=new Konva.Layer({listening:false});
+stage.add(gridL,lightL,propsL,unitL,fovOutlineL,cursorL);
+
+// ── OpenMoji 圖示（版權+跨裝置一致性考量，不吃系統 emoji 字型）──
+const OPENMOJI_CODES = { ninja:"1F977", wall:"1F9F1", bulb:"1F4A1", data:"1F4DC", exit:"1F6AA" };
+const OPENMOJI = {};
+Object.entries(OPENMOJI_CODES).forEach(([name,code])=>{
+  const img = new Image();
+  img.onload = ()=>{ gridL.batchDraw(); lightL.batchDraw(); propsL.batchDraw(); unitL.batchDraw(); };
+  img.src = `assets/openmoji/${code}.svg`;
+  OPENMOJI[name] = img;
+});
+function moji(code){ return `<img class="moji" src="assets/openmoji/${code}.svg">`; }
+function emoji(x,y,name,s=0.62){
+  const size = CELL*s;
+  return new Konva.Image({x:x*CELL+(CELL-size)/2, y:y*CELL+(CELL-size)/2, width:size, height:size, image:OPENMOJI[name], listening:false});
+}
+
+gridL.add(new Konva.Rect({x:0,y:0,width:W,height:H,fill:"#35383c"}));
+for(let r=0;r<=ROWS;r++) gridL.add(new Konva.Line({points:[0,r*CELL,W,r*CELL],stroke:"#0a0",strokeWidth:1,opacity:.5}));
+for(let c=0;c<=COLS;c++) gridL.add(new Konva.Line({points:[c*CELL,0,c*CELL,H],stroke:"#0a0",strokeWidth:1,opacity:.5}));
+litSet.forEach(k=>{ const [x,y]=k.split(",").map(Number);
+  lightL.add(new Konva.Rect({x:x*CELL,y:y*CELL,width:CELL,height:CELL,fill:"rgba(255,255,0,.30)"})); });
+for(const b of L.bulbs){ const cx=b.x*CELL+CELL/2, cy=b.y*CELL+CELL/2;
+  lightL.add(new Konva.Circle({x:cx,y:cy,radius:CELL*.85,fillRadialGradientStartPoint:{x:0,y:0},fillRadialGradientEndPoint:{x:0,y:0},
+    fillRadialGradientStartRadius:0,fillRadialGradientEndRadius:CELL*.85,
+    fillRadialGradientColorStops:[0,"rgba(255,255,0,.55)",1,"rgba(255,255,0,0)"]})); }
+L.walls.forEach(w=>{propsL.add(new Konva.Rect({x:w[0]*CELL,y:w[1]*CELL,width:CELL,height:CELL,fill:"#3d2222",stroke:"#2a1515",strokeWidth:1,listening:false}));propsL.add(emoji(w[0],w[1],WALL,1.4));});
+L.bulbs.forEach(b=>propsL.add(emoji(b.x,b.y,BULB,0.86)));
+propsL.add(emoji(L.data[0].x,L.data[0].y,DATA,0.86));
+gridL.draw(); lightL.draw(); propsL.draw();
+
+// ── FOV 外框：只畫範圍外緣，地圖全程完全可見，不做黑幕遮蓋（照抄 dev.html drawRegionOutline）──
+function drawFOV(fovSet){
+  fovOutlineL.destroyChildren();
+  if(document.getElementById("fovToggle").checked){
+    fovSet.forEach(k=>{ const [x,y]=k.split(",").map(Number);
+      const has=(x,y)=>fovSet.has(x+","+y);
+      const x0=x*CELL,y0=y*CELL,x1=(x+1)*CELL,y1=(y+1)*CELL;
+      const opt={stroke:"#0ff",strokeWidth:2,lineCap:"round"};
+      if(!has(x,y-1)) fovOutlineL.add(new Konva.Line({...opt,points:[x0,y0,x1,y0]}));
+      if(!has(x+1,y)) fovOutlineL.add(new Konva.Line({...opt,points:[x1,y0,x1,y1]}));
+      if(!has(x,y+1)) fovOutlineL.add(new Konva.Line({...opt,points:[x0,y1,x1,y1]}));
+      if(!has(x-1,y)) fovOutlineL.add(new Konva.Line({...opt,points:[x0,y0,x0,y1]}));
+    });
+  }
+  fovOutlineL.draw();
+}
+
+// ── 狀態 ──
+let nx=L.ninja.x, ny=L.ninja.y, dir=L.ninja.dir??0, steps=0, over=false;
+
+document.getElementById("lvName").textContent = `CH.${CH}-${LV}　${L.name}`;
+
+function drawNinja(){
+  unitL.destroyChildren();
+  // 人物自己的框：照 dev.html makeUnitGroup 的 frame 規格——滿格、不內縮，
+  // 跟 FOV 外框在忍者格子周圍留的邊界縫重合，視覺上蓋成一體
+  unitL.add(new Konva.Rect({x:nx*CELL,y:ny*CELL,width:CELL,height:CELL,stroke:"#0ff",strokeWidth:3,cornerRadius:4,
+    shadowColor:"#0ff",shadowBlur:4,shadowOpacity:0.5}));
+  unitL.add(emoji(nx,ny,NINJA,0.86));
+  const v={0:[1,0],2:[0,1],4:[-1,0],6:[0,-1]}[dir]||[1,0];
+  unitL.add(new Konva.RegularPolygon({x:nx*CELL+CELL/2+v[0]*CELL*.30,y:ny*CELL+CELL/2+v[1]*CELL*.30,sides:3,radius:CELL*.14,
+    fill:"#0ff",rotation:{0:90,2:180,4:270,6:0}[dir]??90,shadowColor:"#0ff",shadowBlur:3}));
+  unitL.draw();
+  const fov = computeFOV(nx, ny, dirToDeg[dir]??0, FOV_ANGLE, FOV_RANGE);
+  drawFOV(fov);
+}
+drawNinja();
+
+const banner=document.getElementById("banner");
+function show(kind,msg,btns){
+  banner.className=kind; banner.querySelector(".big").textContent = kind==="win"?"通 關":"暴 露";
+  banner.querySelector(".msg").innerHTML=msg; const bb=banner.querySelector(".btns"); bb.innerHTML="";
+  btns.forEach(([t,fn])=>{ const b=document.createElement("button"); b.innerHTML=t; b.onclick=fn; bb.appendChild(b); });
+  banner.style.display="flex";
+}
+function win(){ over=true; show("win", `取得機密卷軸！步數 ${steps}`,
+  [[`${moji("1F504")} 重玩`,()=>location.reload()],["≡ 選單",()=>location.href="index.html"]]); }
+function lose(){ over=true; show("lose","踏入掃描光區、行蹤暴露",
+  [[`${moji("1F504")} 重來`,()=>location.reload()],["≡ 選單",()=>location.href="index.html"]]); }
+
+// dir(0/2/4/6=E/S/W/N，每步90°) 轉向量
+const DIRVEC = {0:[1,0], 2:[0,1], 4:[-1,0], 6:[0,-1]};
+
+function forward(){
+  if(over) return;
+  const v=DIRVEC[dir]||[1,0];
+  const tx=nx+v[0], ty=ny+v[1];
+  if(!inB(tx,ty)||isWall(tx,ty)){ drawNinja(); return; }
+  nx=tx; ny=ty; steps++; document.getElementById("steps").textContent=steps; drawNinja();
+  if(isLit(nx,ny)) return lose();
+  if(nx===L.data[0].x && ny===L.data[0].y) return win();
+}
+function turn(delta){
+  if(over) return;
+  dir = (dir + delta + 8) % 8;
+  drawNinja(); // 只轉向、不移動，但視錐要跟著面向重算
+}
+function doAction(a){
+  if(a==="forward") forward();
+  else if(a==="left") turn(-2);   // 逆時針 90°
+  else if(a==="right") turn(2);   // 順時針 90°
+}
+window.addEventListener("keydown",e=>{
+  if(e.key==="r"||e.key==="R"){ location.reload(); return; }
+  const m={ArrowUp:"forward",w:"forward",ArrowLeft:"left",a:"left",ArrowRight:"right",d:"right"}[e.key];
+  if(m){ e.preventDefault(); doAction(m); }
+});
+document.querySelectorAll(".pad .key").forEach(b=> b.addEventListener("click",()=>doAction(b.dataset.a)));
+document.getElementById("fovToggle").addEventListener("change", drawNinja);
+
+// ── 游標懸浮框 + 點選框（照 dev.html 的 hoverRect/selectRect）──
+function getCellFromPointer(pos){ return {x:Math.floor(pos.x/CELL), y:Math.floor(pos.y/CELL)}; }
+let hoverRect=null, selectRect=null;
+
+// 每一格對應的資安隱喻說明——牆/燈泡的用詞直接照 campaign.js schema 註解走（防火牆／區域監控）
+function describeCell(x,y){
+  if(isWall(x,y)) return { icon:moji("1F9F1"), title:"防火牆 Firewall",
+    desc:"阻擋通行、也阻擋光線穿透。對應資安世界的防火牆：擋下未授權的存取路徑，也讓牆後區域不在監控範圍內。" };
+  if(x===nx && y===ny) return { icon:moji("1F977"), title:"滲透程式（你自己）",
+    desc:"你操控的滲透 Agent，代表攻擊方的探測腳本——目標是潛入、取得資料、全身而退，不被偵測系統發現。" };
+  if(L.data[0].x===x && L.data[0].y===y) return { icon:moji("1F4DC"), title:"機密資料",
+    desc:"這次行動要偷取的目標資料，對應真實資料庫裡的機敏欄位或機密檔案。撿到即代表滲透成功一半。" };
+  if(L.exit && L.exit.x===x && L.exit.y===y) return { icon:moji("1F6AA"), title:"脫離通道",
+    desc:"取得資料後的安全撤離點，對應滲透測試裡「清除足跡、安全撤出」的收尾動作。" };
+  const onBulb = L.bulbs.find(b=>b.x===x && b.y===y);
+  if(onBulb) return { icon:moji("1F4A1"), title:"區域監控節點（IDS 感測器）",
+    desc:`半徑 ${onBulb.r} 格內持續監看、受牆遮擋。對應入侵偵測系統：不主動出擊，一旦有異常流量（也就是你）進入偵測範圍就會觸發告警。` };
+  if(isLit(x,y)) return { icon:moji("26A0-FE0F"), title:"監控範圍內",
+    desc:"這格目前在某個監控節點的偵測半徑內、且視線沒被牆擋住——踏進去等同觸發告警、任務失敗。" };
+  return { icon:"·", title:"（空）", desc:"這裡什麼都沒有，是安全的一般格。" };
+}
+
+stage.on("mousemove", ()=>{
+  const pos = stage.getPointerPosition();
+  if(!pos) return;
+  const {x,y} = getCellFromPointer(pos);
+  if(!inB(x,y)){ if(hoverRect) hoverRect.hide(); cursorL.batchDraw(); return; }
+  if(!hoverRect){
+    hoverRect = new Konva.Rect({stroke:"#ff0",strokeWidth:2,width:CELL,height:CELL,listening:false});
+    cursorL.add(hoverRect);
+  }
+  hoverRect.show();
+  hoverRect.position({x:x*CELL,y:y*CELL});
+  cursorL.batchDraw();
+});
+stage.on("mouseleave", ()=>{ if(hoverRect){ hoverRect.hide(); cursorL.batchDraw(); } });
+stage.on("click", ()=>{
+  const pos = stage.getPointerPosition();
+  if(!pos) return;
+  const {x,y} = getCellFromPointer(pos);
+  if(!inB(x,y)) return;
+  if(!selectRect){
+    selectRect = new Konva.Rect({stroke:"#ff0",strokeWidth:3,shadowColor:"#ff0",cornerRadius:4,
+      shadowBlur:4,shadowOpacity:0.5,width:CELL,height:CELL,listening:false});
+    cursorL.add(selectRect);
+  }
+  selectRect.show();
+  selectRect.position({x:x*CELL,y:y*CELL});
+  cursorL.batchDraw();
+  const info = describeCell(x,y);
+  document.getElementById("infoBox").innerHTML =
+    `<b>${info.icon} ${info.title}</b><span class="tag">格子座標 (${x},${y})</span><br>${info.desc}`;
+});
+</script>
+</body>
+</html>

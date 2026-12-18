@@ -17,7 +17,7 @@
 
 1. 讀 `PROJECT.md` — 確認這個專案現在在哪、在做什麼
 2. 讀 `C:/Users/USER/matrix-manager/UNIVERSE.md` — 確認 LL 宇宙當前狀態與優先序
-3. 搜尋 `C:/Users/USER/matrix-manager/meetings/` 最近 3 筆含本專案名稱的會議紀錄
+3. 搜尋 `C:/Users/USER/matrix-manager/meetings/` **所有**含本專案名稱的會議紀錄（不是只看最近幾筆——關鍵決策可能散在數週前）
 4. 回報：「我已同步完畢，目前狀態是 ___，準備好了」
 
 ---
