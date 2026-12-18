@@ -60,6 +60,7 @@ def main():
             problems = []
             if rec["banner"] != "通 關": problems.append(f"沒通關（{rec['banner']}）")
             if rec["steps"] != steps: problems.append(f"步數 {rec['steps']}≠求解器 {steps}")
+            if levels[k].get("minSteps") is not None and levels[k]["minSteps"] != steps: problems.append(f"campaign.js 的 minSteps {levels[k]['minSteps']}≠求解器 {steps}")
             if rec["errors"]: problems.append(f"JS 錯誤 {rec['errors'][:1]}")
             if base and k in base:
                 for f in ("side", "obs0", "limit", "term"):
@@ -68,6 +69,8 @@ def main():
             print(("FAIL " if problems else "ok   ") + f"{k} {levels[k]['name']}  steps={rec['steps']}", "; ".join(problems), flush=True)
             if problems: bad.append(k)
         b.close()
+    if args.update and bad:
+        print("\n有關卡沒通過或資料不一致，不寫入基準：", bad); sys.exit(1)
     if args.update:
         old = json.load(open(BASE, encoding="utf-8")) if os.path.exists(BASE) else {}
         old.update(new); json.dump(old, open(BASE, "w", encoding="utf-8"), ensure_ascii=False, indent=1)

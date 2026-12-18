@@ -34,7 +34,7 @@
 - [ ] 視覺層 Konva 結構驗收（gridLayer / wallsLayer / itemsLayer / actorsLayer）
 - [ ] 10×10 網格邊界處理（牆 / 越界判斷）
 - [ ] 蠟燭 / 卷軸 / 出口物件互動測試
-- [ ] Live Demo 部署驗證（Vercel）
+- [x] Live Demo 部署：Cloudflare Pages（`python tools/deploy.py`），正式網址 strategy-space.leaflune.org/shadow-protocol/（早期寫 Vercel，已不用）
 
 ---
 

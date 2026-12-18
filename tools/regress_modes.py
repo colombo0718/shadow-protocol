@@ -1,0 +1,129 @@
+"""功能回歸（補 regress.py 沒涵蓋的範圍）。regress.py 只測「指令篇」整串送出；這支測其他週目與已修過的錯誤：
+
+  1. 遊玩篇：用鍵盤一步一步重播 20 關
+  2. 腳本篇：用 Blockly 積木重播 20 關
+  3. 函式積木裡放動作積木，能正常執行
+  4. 觀測越界：有光＝false，其他欄位＝-1
+  5. 在輸入框裡打字不會觸發遊戲鍵（打 r 不重載、w/a/s/d 不被攔截）
+  6. 關卡編輯器：匯入再匯出，規則欄位不丟失，最短解不變
+  7. 選單只連到 campaign.js 真的有資料的關卡
+
+用法：python tools/regress_modes.py            全部
+      python tools/regress_modes.py --only 1-3,2-6    只重播指定關卡（第 3～7 項照跑）
+      python tools/regress_modes.py --skip-replay     只跑第 3～7 項（快，約 20 秒）
+"""
+import argparse, json, os, sys
+sys.path.insert(0, os.path.dirname(__file__))
+from solver import load_campaign, solve
+from playwright.sync_api import sync_playwright
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+URL = "file:///" + ROOT.replace(os.sep, "/") + "/"
+KEY = {"forward": "w", "left": "a", "right": "d", "shoot": "s"}
+BLOCK = {"forward": "sp_forward", "left": "sp_turn_left", "right": "sp_turn_right", "shoot": "sp_shoot"}
+results = []
+
+
+def check(name, ok, detail=""):
+    results.append((name, ok, detail))
+    print(("ok   " if ok else "FAIL ") + name + (f"  {detail}" if detail and not ok else ""), flush=True)
+
+
+def chain(acts):
+    node = None
+    for a in reversed(acts):
+        node = {"type": BLOCK[a], **({"next": {"block": node}} if node else {})}
+    return node
+
+
+def new_page(browser, qs, errs):
+    page = browser.new_page(viewport={"width": 1430, "height": 930})
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.goto(URL + "game.html?" + qs); page.wait_for_timeout(700)
+    return page
+
+
+def replay_play(browser, key, acts, steps):
+    ch, lv = key.split("-"); errs = []
+    page = new_page(browser, f"ch={ch}&lv={lv}&mode=play", errs)
+    for a in acts:
+        page.keyboard.press(KEY[a]); page.wait_for_timeout(90)
+    page.wait_for_timeout(600)
+    banner = page.locator("#banner .big").inner_text(); got = int(page.locator("#steps").inner_text()); page.close()
+    return banner == "通 關" and got == steps and not errs, f"banner={banner} steps={got}/{steps} errs={errs[:1]}"
+
+
+def replay_script(browser, key, acts, steps):
+    ch, lv = key.split("-"); errs = []
+    page = new_page(browser, f"ch={ch}&lv={lv}&mode=script", errs)
+    ws = {"blocks": {"languageVersion": 0, "blocks": [{**chain(acts), "x": 10, "y": 10}]}}
+    page.evaluate("w=>Blockly.serialization.workspaces.load(w, Blockly.getMainWorkspace())", ws)
+    page.click("#btnRun")
+    page.wait_for_function("document.getElementById('btnRun').disabled===false", timeout=len(acts) * 700 + 8000)
+    banner = page.locator("#banner .big").inner_text(); got = int(page.locator("#steps").inner_text()); page.close()
+    return banner == "通 關" and got == steps and not errs, f"banner={banner} steps={got}/{steps} errs={errs[:1]}"
+
+
+def main():
+    ap = argparse.ArgumentParser(); ap.add_argument("--only", default=""); ap.add_argument("--skip-replay", action="store_true")
+    args = ap.parse_args()
+    levels = load_campaign()
+    keys = [k for k in levels if not args.only or k in args.only.split(",")]
+    with sync_playwright() as pw:
+        b = pw.chromium.launch()
+        if not args.skip_replay:
+            for k in keys:
+                steps, acts = solve(levels[k])
+                ok, d = replay_play(b, k, acts, steps); check(f"遊玩篇重播 {k}", ok, d)
+            for k in keys:
+                steps, acts = solve(levels[k])
+                ok, d = replay_script(b, k, acts, steps); check(f"腳本篇積木重播 {k}", ok, d)
+
+        # 3. 函式積木
+        errs = []; page = new_page(b, "ch=1&lv=1&mode=script", errs)
+        page.evaluate("""()=>Blockly.serialization.workspaces.load({blocks:{languageVersion:0,blocks:[
+            {type:'procedures_defnoreturn',x:10,y:10,fields:{NAME:'f'},inputs:{STACK:{block:{type:'sp_forward'}}}},
+            {type:'procedures_callnoreturn',x:10,y:220,extraState:{name:'f'}}]}}, Blockly.getMainWorkspace())""")
+        page.click("#btnRun"); page.wait_for_function("document.getElementById('btnRun').disabled===false", timeout=8000)
+        check("函式積木裡的動作能執行", page.locator("#steps").inner_text() == "1" and not errs, f"steps={page.locator('#steps').inner_text()} errs={errs[:1]}")
+        # 4. 觀測越界
+        lit, x = page.evaluate("[api.obs(99,'lit'), api.obs(99,'x')]")
+        check("觀測越界：有光＝false、其他＝-1", lit is False and x == -1, f"lit={lit} x={x}")
+        # 5. 輸入框打字不觸發遊戲鍵
+        page.evaluate("window.__marker=1; const i=document.createElement('input'); i.id='probe'; document.body.appendChild(i); i.focus();")
+        page.keyboard.type("rwasdf ")
+        page.wait_for_timeout(400)
+        marker = page.evaluate("window.__marker"); typed = page.evaluate("document.getElementById('probe')?.value")   # 頁面被重載的話兩個都會是空的
+        check("輸入框打字不觸發遊戲鍵", marker == 1 and typed == "rwasdf " and page.locator("#steps").inner_text() == "1",
+              f"marker={marker} value={typed!r}")
+        page.close()
+
+        # 6. 編輯器匯入匯出往返
+        page = b.new_page(viewport={"width": 1430, "height": 930}); eerrs = []; page.on("pageerror", lambda e: eerrs.append(str(e)))
+        page.goto(URL + "editor.html"); page.wait_for_timeout(600)
+        bad = []
+        for k, L in levels.items():
+            page.evaluate("t=>{document.getElementById('json').value=t; document.getElementById('btnImport').click();}", json.dumps(L, ensure_ascii=False))
+            out = page.evaluate("levelObj()")
+            for f in ("walls", "bulbs", "data", "tools", "ninja", "grid", "keys", "locks", "limits", "hint"):
+                if json.dumps(out.get(f), sort_keys=True) != json.dumps(L.get(f), sort_keys=True) and not (L.get(f) in (None, [], {}) and out.get(f) in (None, [], {})):
+                    bad.append(f"{k}.{f}")
+            re_steps = page.evaluate("o=>{const r=SP.solve(o); return r?r.steps:null}", out)
+            if re_steps != solve(L)[0]: bad.append(f"{k} 最短解 {re_steps}≠{solve(L)[0]}")
+        check("編輯器匯入再匯出，規則欄位與最短解不變（20 關）", not bad and not eerrs, f"{bad[:6]} {eerrs[:1]}")
+        page.close()
+
+        # 7. 選單
+        page = b.new_page(viewport={"width": 1430, "height": 930}); page.goto(URL + "index.html"); page.wait_for_timeout(600)
+        counts = {c: page.locator(f'a.dot[data-ch="{c}"]').count() for c in range(1, 6)}
+        want = {c: sum(1 for k in levels if k.startswith(f"{c}-")) for c in range(1, 6)}
+        check("選單只連到已建置的關卡", counts == want, f"連結數 {counts}，關卡數 {want}")
+        page.close(); b.close()
+
+    bad = [r for r in results if not r[1]]
+    print(f"\n結果：{len(results) - len(bad)}/{len(results)} 通過" + ("" if not bad else f"，失敗 {len(bad)} 項"))
+    sys.exit(1 if bad else 0)
+
+
+if __name__ == "__main__":
+    main()

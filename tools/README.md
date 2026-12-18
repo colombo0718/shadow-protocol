@@ -6,18 +6,21 @@
 |---|---|
 | `solver.py` | **獨立的規則實作**（Python）：光區、移動、鑰匙／鎖、惡意封包，算每關最短解與動作序列。和遊戲引擎各寫一份，用來**交叉驗證**。 |
 | `regress.py` | 在真的遊戲（無頭 Chromium）裡，照 `solver.py` 的最短解把每一關打一遍。 |
+| `regress_modes.py` | **功能回歸**：遊玩篇／腳本篇（Blockly）逐關重播、函式積木、觀測越界、輸入框打字不觸發遊戲鍵、編輯器匯入再匯出、選單只連已建置關卡。補 `regress.py` 沒涵蓋的範圍。 |
+| `engine_check.py` | `js/engine.js` 的求解器與 `solver.py` 對 20 關最短步數交叉驗證。 |
 | `baseline.json` | 基準：每關的提示、開場觀測表、可發送次數、終端機輸出（去掉時間戳）、最短解。 |
 
 ## 用法
 ```
 python tools/regress.py                 # 改完任何東西都先跑這個（約 3 分鐘）
 python tools/regress.py --only 1-3,2-6  # 只跑指定關卡
-python tools/regress.py --update        # 重新記錄基準
+python tools/regress.py --update        # 重新記錄基準（有關卡沒通過時會拒絕寫入）
+python tools/regress_modes.py          # 功能回歸（約 4 分鐘；--skip-replay 只跑修過的錯誤，約 20 秒）
 ```
 需要 `pip install playwright` 與 `playwright install chromium`。
 
 ## 檢查什麼
-1. 通關、**步數＝求解器的最短步數**、沒有 JS 錯誤（引擎規則與求解器不一致就會失敗）。
+1. 通關、**步數＝求解器的最短步數**、`campaign.js` 的 `minSteps` 正確、沒有 JS 錯誤（引擎規則與求解器不一致就會失敗）。
 2. 開場觀測表、終端機輸出、提示文字、次數文字與基準相同（外部呈現沒有意外改變）。
 
 ## 何時可以 `--update`

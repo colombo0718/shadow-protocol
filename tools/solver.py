@@ -18,6 +18,8 @@ def load_campaign(path=None):
     for line in src[i:j].split("\n"):
         m = re.match(r'\s*"(\d+-\d+)": (\{.*\}),\s*$', line)
         if m: levels[m.group(1)] = json.loads(m.group(2))
+    expected = len(re.findall(r'^\s*"\d+-\d+":', src[i:j], re.M))
+    assert levels and len(levels) == expected, f"campaign.js 有 {expected} 關，但只解析出 {len(levels)} 關（每關要在同一行、以逗號結尾）"
     return levels
 
 
