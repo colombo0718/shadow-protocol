@@ -98,6 +98,15 @@ def main():
               f"marker={marker} value={typed!r}")
         page.close()
 
+        # 5b. 漸進式揭露（第一階段）：預設只露出需要的資訊
+        pp = new_page(b, "ch=2&lv=9&mode=play", []); pc = new_page(b, "ch=2&lv=9&mode=command", [])
+        check("一週目不顯示觀測表，二週目顯示", (not pp.is_visible("#obs")) and pc.is_visible("#obs"))
+        menu0 = pp.is_visible("#sysMore"); pp.click("#btnMore"); menu1 = pp.is_visible("#sysMore"); pp.click("#btnStatus"); menu2 = pp.is_visible("#sysMore")
+        check("系統指令收在「⋯」選單：預設收起、點開、點指令後收回", (not menu0) and menu1 and (not menu2), f"{menu0}/{menu1}/{menu2}")
+        tip0 = pp.is_visible("#tipBody"); pp.click("#tipBtn"); tip1 = pp.is_visible("#tipBody")
+        check("提示預設收起、按了才展開", (not tip0) and tip1, f"{tip0}/{tip1}")
+        pp.close(); pc.close()
+
         # 6. 編輯器匯入匯出往返
         page = b.new_page(viewport={"width": 1430, "height": 930}); eerrs = []; page.on("pageerror", lambda e: eerrs.append(str(e)))
         page.goto(URL + "editor.html"); page.wait_for_timeout(600)
