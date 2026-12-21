@@ -30,7 +30,8 @@ def run_level(browser, key, acts):
     page.on("pageerror", lambda e: errs.append(str(e)))
     page.goto(f"file:///{ROOT.replace(os.sep, '/')}/game.html?ch={ch}&lv={lv}&mode=command")
     page.wait_for_timeout(700)
-    rec = {"side": page.locator("#storyBody").inner_text() + " | " + page.locator("#missionBody").inner_text(),   # 左欄：匿名線人劇情＋任務卡
+    # 左欄：匿名線人劇情＋任務卡（含收起來的提示）。用 textContent 讀，不受分頁有沒有顯示影響
+    rec = {"side": page.evaluate("[document.getElementById('storyBody'), document.getElementById('missionBody')].map(e=>e.textContent.replace(/\\s+/g,' ').trim()).join(' | ')"),
            "obs0": page.evaluate(OBS_JS),
            "limit": page.locator("#cmdCount").inner_text()}
     for a in acts: page.keyboard.press(KEY[a])
