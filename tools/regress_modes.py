@@ -100,33 +100,28 @@ def main():
 
         # 5b. 漸進式揭露：預設只露出需要的資訊
         pp = new_page(b, "ch=2&lv=9&mode=play", []); pc = new_page(b, "ch=2&lv=9&mode=command", [])
-        pc.click('.tab[data-tab=obs]')
-        check("一週目沒有觀測分頁，二週目有且點開後顯示觀測表", (not pp.is_visible('.tab[data-tab=obs]')) and pc.is_visible("#obs"))
+        states = lambda pg: pg.evaluate("['storyCard','missionCard','obs','infoBox'].map(i=>document.getElementById(i).open)")
+        check("左欄四個摺疊框：劇情、任務預設展開，觀測、說明預設收合", states(pc) == [True, True, False, False], str(states(pc)))
+        check("一週目不顯示觀測框", (not pp.is_visible("#obs")) and pc.is_visible("#obs"))
+        pc.click("#obs > summary"); obs_open = pc.is_visible("#obs .obsTbl"); pc.click("#obs > summary"); obs_closed = not pc.is_visible("#obs .obsTbl")
+        check("觀測框可展開、再收合", obs_open and obs_closed, f"{obs_open}/{obs_closed}")
         menu0 = pp.is_visible("#sysMore"); pp.click("#btnMore"); menu1 = pp.is_visible("#sysMore"); pp.click("#btnStatus"); menu2 = pp.is_visible("#sysMore")
         check("系統指令收在「⋯」選單：預設收起、點開、點指令後收回", (not menu0) and menu1 and (not menu2), f"{menu0}/{menu1}/{menu2}")
-        pp.click('.tab[data-tab=mission]')
         tip0 = pp.is_visible("#tipBody"); pp.click("#tipBtn"); tip1 = pp.is_visible("#tipBody")
         check("提示預設收起、按了才展開", (not tip0) and tip1, f"{tip0}/{tip1}")
-        # 左欄一次只顯示一張卡；點地圖格子自動切到「說明」
-        def visible_cards(pg): return [i for i in ("storyCard", "missionCard", "obs", "infoBox") if pg.is_visible("#" + i)]
-        one = visible_cards(pc)
+        # 點地圖格子 → 展開「物件說明」
         box = pc.locator("#stage canvas").first.bounding_box(); k = box["width"] / 440
         pc.mouse.click(box["x"] + (3 * 40 + 20) * k, box["y"] + (3 * 40 + 20) * k); pc.wait_for_timeout(200)
-        after = visible_cards(pc)
-        check("左欄一次只顯示一張卡，點地圖格子切到說明", len(one) == 1 and after == ["infoBox"], f"{one} → {after}")
+        check("點地圖格子會展開物件說明", pc.evaluate("document.getElementById('infoBox').open") is True)
         # 地圖有放大（桌面 1430×930，原本固定 440 寬）
         check("桌面地圖放大（寬 ≥ 520px）", box["width"] >= 520, f"寬 {box['width']:.0f}")
         # 破壞鈕：沒有封包的關卡不顯示；有封包的顯示
         pn = new_page(b, "ch=1&lv=1&mode=play", [])
         check("沒有封包的關卡不顯示破壞鈕，有封包的顯示", (not pn.is_visible("[data-act=shoot]")) and pp.is_visible("[data-act=shoot]"))
-        pn.close()
-        # 第一次進某一關先看劇情，重玩直接看任務（同一個瀏覽器環境）
-        ctx = b.new_context(viewport={"width": 1430, "height": 930}); first = ctx.new_page(); first.goto(URL + "game.html?ch=2&lv=4&mode=play"); first.wait_for_timeout(500)
-        t1 = first.evaluate("document.querySelector('#tabs .tab.active').dataset.tab"); first.close()
-        second = ctx.new_page(); second.goto(URL + "game.html?ch=2&lv=4&mode=play"); second.wait_for_timeout(500)
-        t2 = second.evaluate("document.querySelector('#tabs .tab.active').dataset.tab"); second.close(); ctx.close()
-        check("第一次進關先看劇情、重玩看任務", t1 == "story" and t2 == "mission", f"{t1} → {t2}")
-        pp.close(); pc.close()
+        # 動作鍵：前進與左右轉同為黃色圖示
+        icons = pn.evaluate("[...document.querySelectorAll('[data-act=forward] img, [data-act=left] img, [data-act=right] img')].map(i=>i.getAttribute('src'))")
+        check("前進、左轉、右轉使用導航式箭頭圖示", icons == ["assets/openmoji/sp-turn-left.svg", "assets/openmoji/sp-forward.svg", "assets/openmoji/sp-turn-right.svg"], str(icons))   # 畫面由左到右：左轉、前進、右轉
+        pn.close(); pp.close(); pc.close()
 
         # 6. 編輯器匯入匯出往返
         page = b.new_page(viewport={"width": 1430, "height": 930}); eerrs = []; page.on("pageerror", lambda e: eerrs.append(str(e)))
