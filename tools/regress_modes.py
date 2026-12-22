@@ -140,6 +140,24 @@ def main():
         check("第一次遇到鑰匙：出現鑰匙說明（一次一個新概念）", "鑰匙" in txt and "二週目" not in txt, repr(txt))
         q.close(); ctx.close()
 
+        # 5d. 滲透資訊＝情報（出發前就知道的）＋探測（忍者現在感覺到的）
+        g = levels["2-7"]["data"][0]; gx, gy = g["x"], g["y"]
+        pi = new_page(b, "ch=2&lv=7&mode=command", []); pi.click("#obs > summary")
+        txt = pi.inner_text("#obs")
+        check("滲透資訊含「情報」「探測」兩張表", pi.locator("#obs table").count() == 2 and "情報" in txt and "探測" in txt, txt[:40])
+        got = pi.evaluate("[api.intelCount(), api.intel(0,'x'), api.intel(0,'y'), api.intel(0,'obj'), api.intel(5,'lit'), api.intel(9,'x'), api.obsCount() >= 4]")
+        check("情報 API：第 0 筆＝目標卷軸，越界有光＝false／其他＝-1，探測表索引不變", got == [1, gx, gy, 5, False, -1, True], str(got))
+        pi.click("#btnMore"); pi.click("#btnIntel"); pi.wait_for_timeout(150)
+        out = pi.inner_text("#logBody")
+        check("intel() 印出情報表（含卷軸座標）", "intel()" in out and f"({gx},{gy})" in out, out[-80:])
+        pi.evaluate("""()=>Blockly.serialization.workspaces.load({blocks:{languageVersion:0,blocks:[{type:'sp_goal_x',x:10,y:10},{type:'sp_goal_y',x:10,y:60}]}}, Blockly.getMainWorkspace())""")
+        code = pi.evaluate("Blockly.JavaScript.workspaceToCode(Blockly.getMainWorkspace())")
+        check("目標 X／Y 積木產生 api.intel(0, …)", "api.intel(0, 'x')" in code and "api.intel(0, 'y')" in code, code)
+        pp2 = new_page(b, "ch=2&lv=7&mode=play", [])
+        pp2.click("#btnMore")
+        check("一週目沒有情報／探測按鈕", (not pp2.is_visible("#btnIntel")) and (not pp2.is_visible("[data-a=senseObs]")))
+        pi.close(); pp2.close()
+
         # 6. 編輯器匯入匯出往返
         page = b.new_page(viewport={"width": 1430, "height": 930}); eerrs = []; page.on("pageerror", lambda e: eerrs.append(str(e)))
         page.goto(URL + "editor.html"); page.wait_for_timeout(600)
