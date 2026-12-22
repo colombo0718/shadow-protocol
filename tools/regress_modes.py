@@ -123,6 +123,23 @@ def main():
         check("前進、左轉、右轉使用導航式箭頭圖示", icons == ["assets/openmoji/sp-turn-left.svg", "assets/openmoji/sp-forward.svg", "assets/openmoji/sp-turn-right.svg"], str(icons))   # 畫面由左到右：左轉、前進、右轉
         pn.close(); pp.close(); pc.close()
 
+        # 5c. 新手提示：週目第一次說明、新概念小卡、按鈕文字標籤（都只出現一次、記在瀏覽器）
+        ctx = b.new_context(viewport={"width": 1430, "height": 930}); q = ctx.new_page(); q.goto(URL + "game.html?ch=1&lv=2&mode=play"); q.wait_for_timeout(500)
+        txt = q.inner_text("#coach") if q.is_visible("#coach") else ""
+        labels0 = q.evaluate("[...document.querySelectorAll('#ctrlRow .lbl')].map(b=>b.dataset.label)")
+        check("第一次進來：顯示週目說明與新概念小卡，動作鍵有文字標籤", "一週目" in txt and "防火牆" in txt and "前進" in labels0 and "左轉" in labels0, f"{txt!r} {labels0}")
+        q.click("[data-act=forward]"); q.wait_for_timeout(200)
+        gone = not q.is_visible("#coach"); fwd = q.evaluate("document.querySelector('[data-act=forward]').classList.contains('lbl')"); left = q.evaluate("document.querySelector('[data-act=left]').classList.contains('lbl')")
+        check("做第一個動作後小卡消失、按過的按鈕不再有標籤，沒按過的還在", gone and (not fwd) and left, f"{gone}/{fwd}/{left}")
+        q.reload(); q.wait_for_timeout(500)
+        check("重新載入後不再出現已看過的小卡，標籤記得已學會的按鈕", (not q.is_visible("#coach")) and (not q.evaluate("document.querySelector('[data-act=forward]').classList.contains('lbl')")))
+        q.close()
+        q = ctx.new_page(); q.add_init_script("localStorage.setItem('sp_coach_mode_command','1'); localStorage.setItem('sp_coach_wall','1')")
+        q.goto(URL + "game.html?ch=1&lv=6&mode=command"); q.wait_for_timeout(500)
+        txt = q.inner_text("#coach") if q.is_visible("#coach") else ""
+        check("第一次遇到鑰匙：出現鑰匙說明（一次一個新概念）", "鑰匙" in txt and "二週目" not in txt, repr(txt))
+        q.close(); ctx.close()
+
         # 6. 編輯器匯入匯出往返
         page = b.new_page(viewport={"width": 1430, "height": 930}); eerrs = []; page.on("pageerror", lambda e: eerrs.append(str(e)))
         page.goto(URL + "editor.html"); page.wait_for_timeout(600)
