@@ -18,6 +18,7 @@ PUBLIC = [
     "assets",            # OpenMoji 圖示、內嵌字體
     "vendor",            # 固定版本的 Konva／Blockly（離線也能玩）
     "cover.png",
+    "home-mock.html",    # （暫時）假首頁，只在 pages.dev 給 colombo 看版面；定案後移除這一行。不可同步到 SS 專案庫
 ]
 
 

@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="assets/openmoji/1F977.svg">
+<title>Shadow Protocol · 首頁（模擬版，只看版面）</title>
+<style>
+  :root{ --green:#0f0; --green-dim:#0a0; --mint:#d8ffd6; --cyan:#0ff; --yellow:#ff0; --bg:#0a0a0b; }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{ background:radial-gradient(1200px 620px at 50% -12%, #17181a 0%, var(--bg) 60%); color:var(--mint); min-height:100vh; padding:16px 16px 40px;
+    font-family: ui-sans-serif, system-ui, "Noto Color Emoji","Segoe UI Emoji", Arial; }
+  img.moji{ width:1.3em; height:1.3em; vertical-align:-0.25em }
+  .demoBar{ position:fixed; top:8px; right:8px; z-index:50; background:#2a2200; border:1px dashed var(--yellow); color:var(--yellow); border-radius:8px; padding:6px 10px; font-size:12px }
+  .demoBar select{ background:#111; color:var(--yellow); border:1px solid #6b5a00; border-radius:5px; padding:2px 4px; font-size:12px }
+  header{ text-align:center; margin:34px 0 22px }
+  h1{ color:var(--green); letter-spacing:5px; font-size:30px; text-shadow:0 0 16px rgba(0,255,0,.45) }
+  .tagline{ color:#7fce9e; font-size:14px; margin-top:8px }
+  .wrap{ max-width:720px; margin:0 auto }
+
+  /* 第一眼：一顆「繼續」 */
+  .cont{ display:flex; align-items:center; gap:14px; text-decoration:none; color:var(--green); background:#10281a; border:2px solid var(--green); border-radius:14px;
+    padding:18px 22px; box-shadow:0 0 22px rgba(0,255,0,.25); transition:.14s }
+  .cont:hover{ box-shadow:0 0 30px rgba(0,255,0,.5); transform:translateY(-1px) }
+  .cont .play img.moji{ width:44px; height:44px }
+  .cont .t1{ font-size:20px; font-weight:700; letter-spacing:1px }
+  .cont .t2{ font-size:13px; color:#8fd7ab; margin-top:3px }
+
+  /* 解鎖通知 */
+  .notice{ margin-top:14px; border:1px solid var(--yellow); background:#1d1b00; border-radius:12px; padding:12px 16px; display:flex; gap:12px; align-items:center }
+  .notice .tx{ flex:1; font-size:14px; line-height:1.6 }
+  .notice b{ color:var(--yellow) }
+  .notice a{ white-space:nowrap; color:#111; background:var(--yellow); text-decoration:none; font-weight:700; border-radius:8px; padding:7px 12px; font-size:13px }
+
+  .notice.more{ border-color:var(--cyan); background:#00181c }
+  .notice.more b{ color:var(--cyan) }
+  .notice.more a{ background:var(--cyan) }
+  .notice .ic img.moji{ width:34px; height:34px }
+  /* 週目 */
+  .modes{ display:flex; gap:8px; margin:18px 0 12px; flex-wrap:wrap }
+  .chip{ background:#202327; border:1px solid var(--green-dim); color:#7fce9e; border-radius:999px; padding:6px 14px; font-size:13px; cursor:pointer; display:inline-flex; gap:6px; align-items:center }
+  .chip.on{ border-color:var(--green); color:var(--green); box-shadow:0 0 10px rgba(0,255,0,.3) }
+  .chip.ghost{ opacity:.4; cursor:default; border-style:dashed }
+
+  /* 目前這一章 */
+  .card{ background:#202327; border:1px solid var(--green-dim); border-radius:12px; padding:16px 18px }
+  .card .top{ display:flex; gap:14px; align-items:center }
+  .card .ic{ font-size:40px; width:52px; text-align:center }
+  .card .ic img.moji{ width:44px; height:44px }
+  .nm{ font-size:18px; font-weight:700; color:var(--mint) }
+  .co{ font-size:12px; color:#ffb74d; border:1px solid #6b4a1d; border-radius:5px; padding:0 6px; margin-left:8px; font-weight:400 }
+  .note{ font-size:13px; color:#8fd7ab; margin-top:4px }
+  .bar{ height:8px; background:#17191c; border:1px solid #234; border-radius:6px; margin-top:12px; overflow:hidden }
+  .bar i{ display:block; height:100%; background:linear-gradient(90deg,#0a0,#0f0) }
+  .prog{ font-family:ui-monospace,monospace; font-size:12px; color:#7fce9e; margin-top:5px; display:flex; justify-content:space-between }
+  .toggle{ background:none; border:none; color:#7fce9e; cursor:pointer; font-size:13px; padding:0 }
+  .toggle:hover{ color:var(--green) }
+  .dots{ display:none; margin-top:12px }
+  .dots.open{ display:block }
+  .dotrow{ display:flex; gap:6px; flex-wrap:wrap }
+  .dot{ width:34px; height:34px; border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:13px; font-family:ui-monospace,monospace; text-decoration:none;
+    border:1px solid var(--green-dim); color:#5a8f6e; background:#17191c }
+  a.dot{ border-color:var(--green); color:var(--green); box-shadow:0 0 6px rgba(0,255,0,.25) }
+  a.dot:hover{ border-color:var(--cyan); color:var(--cyan) }
+  a.dot.cur{ background:#0b2a14; box-shadow:0 0 12px rgba(0,255,0,.55) }
+  .dot.done{ border-color:var(--yellow); color:var(--yellow); background:#161400; box-shadow:none }
+  .dot.lock{ opacity:.35 }
+  #dotInfo{ font-size:13px; color:#8fd7ab; margin-top:8px; min-height:1.4em }
+
+  /* 其他章節 */
+  details.more{ margin-top:16px }
+  details.more > summary{ cursor:pointer; list-style:none; color:#7fce9e; font-size:14px; padding:6px 2px }
+  details.more > summary::-webkit-details-marker{ display:none }
+  details.more > summary::before{ content:"▸ " } details.more[open] > summary::before{ content:"▾ " }
+  .row{ display:flex; align-items:center; gap:12px; background:#1b1d20; border:1px solid #2a3a2f; border-radius:10px; padding:10px 14px; margin-top:8px; font-size:14px }
+  .row .ic img.moji{ width:26px; height:26px }
+  .row .grow{ flex:1 }
+  .row .small{ font-size:12px; color:#7fce9e; font-family:ui-monospace,monospace }
+  .row.soon{ opacity:.5; border-style:dashed }
+
+  footer{ max-width:720px; margin:34px auto 0; text-align:center; color:#5a8f6e; font-size:12px; line-height:1.9 }
+  footer a{ color:#7fce9e; cursor:pointer; text-decoration:underline }
+  @media (max-width:600px){ h1{ font-size:22px; letter-spacing:3px } .cont{ padding:14px } .cont .t1{ font-size:17px } .notice{ flex-direction:column; align-items:stretch; text-align:left } .demoBar{ position:static; margin-bottom:8px } }
+</style>
+</head>
+<body>
+<div class="demoBar">模擬狀態：
+  <select id="demo">
+    <option value="new">① 新玩家（剛打開）</option>
+    <option value="mid">② 遊玩篇打到 1-5</option>
+    <option value="ch1done">③ 打完第 1 章（指令篇解鎖）</option>
+    <option value="c2">④ 指令篇也打了 3 關</option>
+    <option value="all">⑤ 老師：全部開放</option>
+  </select>
+  <div style="margin-top:3px;color:#c9b800">假首頁，只看版面，進度是模擬的</div>
+</div>
+
+<header>
+  <h1>SHADOW&nbsp;PROTOCOL</h1>
+  <div class="tagline">你是俠盜：潛進無良公司的主機，把證據帶出來</div>
+</header>
+
+<main class="wrap">
+  <a id="cont" class="cont" href="#"></a>
+  <div id="notice"></div>
+  <div id="modes" class="modes"></div>
+  <section id="cur" class="card"></section>
+  <details class="more" id="more"><summary>其他章節</summary><div id="chaps"></div></details>
+</main>
+
+<footer>
+  遊戲裡的入侵是虛構的。現實中，未經允許進入別人的電腦是違法的。<br>
+  <a id="teacher">老師：全部開放</a>　·　<a id="reset">清除進度</a>
+</footer>
+
+<script src="campaign.js"></script>
+<script src="js/story.js"></script>
+<script>
+const moji = c => `<img class="moji" src="assets/openmoji/${c}.svg" alt="">`;
+const ORDER = Object.keys(CAMPAIGN), PER = 10;
+const MODES = [["play","遊玩篇","1F579"],["command","指令篇","1F4DF"],["script","腳本篇","blockly-blocks"]];
+const CHS = [{ic:"1F511",nm:"越牆盜鑰"},{ic:"1F4A1",nm:"光網與干擾器"},{ic:"1F526",nm:"雷射迴廊"},{ic:"1F46E",nm:"巡邏突破"},{ic:"1F3AF",nm:"總攻核心"}];
+// 模擬的進度：每個週目「最遠通過到第幾關」（照順序排的第幾關，1-1＝第 1 關、2-10＝第 20 關）
+const DEMOS = {
+  new:     { p:{play:0},             last:"play" },
+  mid:     { p:{play:4},             last:"play" },
+  ch1done: { p:{play:10},            last:"play" },
+  c2:      { p:{play:10, command:3}, last:"command" },
+  all:     { p:{play:20, command:20, script:5}, last:"play", teacher:true },
+};
+let S = DEMOS.new, showMode = "play", openDots = false;
+
+const co = c => (STORY.chapters[c] && STORY.chapters[c].company) || "";
+const built = c => ORDER.some(k => k.startsWith(c + "-"));
+const pOf = m => S.p[m] || 0;
+// 週目 m 解鎖：一週目一開始就有；之後的週目＝前一個週目打完第 1 章（每章各自解鎖，這裡先以第 1 章為例）
+function modeUnlocked(i){ return S.teacher || i === 0 || pOf(MODES[i-1][0]) >= PER; }
+function chapDone(m, c){ let n = 0; for(let l=1;l<=PER;l++){ if(ORDER.indexOf(`${c}-${l}`) + 1 <= pOf(m) && built(c)) n++; } return n; }
+function nextLevel(m){ const i = pOf(m); return i < ORDER.length ? ORDER[i] : null; }
+const href = (k,m) => { const [c,l] = k.split("-"); return `game.html?ch=${c}&lv=${l}&mode=${m}`; };
+
+function render(){
+  // 繼續
+  const m = S.last, nk = nextLevel(m);
+  const cont = document.getElementById("cont");
+  if(nk){
+    const lvName = CAMPAIGN[nk].name, isNew = pOf(m) === 0;
+    cont.href = href(nk, m);
+    cont.innerHTML = `<span class="play">${moji("25B6")}</span><span><div class="t1">${isNew ? "開始" : "繼續"}　CH.${nk} ${lvName}</div><div class="t2">${MODES.find(x=>x[0]===m)[1]}　·　${co(+nk[0])}</div></span>`;
+  } else { cont.href = "#"; cont.innerHTML = `<span class="play">${moji("2B50")}</span><span><div class="t1">這個玩法全部通關！</div></span>`; }
+
+  // 解鎖通知（二週目剛解鎖、還沒開始玩）
+  const nt = document.getElementById("notice"); nt.innerHTML = "";
+  if(!S.teacher && modeUnlocked(1) && pOf("command") === 0){
+    const line = STORY.rounds.command.replace("{company}", co(1));
+    nt.innerHTML = `<div class="notice"><div class="tx"><b>新玩法解鎖！</b><br>${line}</div><a href="${href("1-1","command")}">試試指令篇</a></div>`;
+  }
+
+  // 打完第 1 章：解鎖「更多玩法」（目前只有佈防篇；攻城篇還沒做好，不放）
+  if(S.teacher || pOf("play") >= PER){
+    nt.innerHTML += `<div class="notice more"><span class="ic">${moji("1F3F0")}</span><div class="tx"><b>新玩法解鎖：換你來守！</b><br>你已經知道怎麼闖進去了。現在換你當公司的系統管理員，蓋一座讓人難闖的主機。</div><a href="editor.html">去佈防</a></div>`;
+  }
+
+  // 週目 chips（只列已解鎖的，外加下一個「？？？」）
+  const md = document.getElementById("modes"); md.innerHTML = "";
+  let firstLocked = true;
+  MODES.forEach(([id,name,ic],i)=>{
+    if(modeUnlocked(i)){
+      const b = document.createElement("button"); b.className = "chip" + (id===showMode ? " on" : ""); b.innerHTML = `${moji(ic)} ${name}`;
+      b.onclick = ()=>{ showMode = id; S.last = id; openDots = false; render(); }; md.appendChild(b);
+    } else if(firstLocked){ firstLocked = false; const g = document.createElement("span"); g.className = "chip ghost"; g.innerHTML = `${moji("1F512")} ？？？`; md.appendChild(g); }
+  });
+  if(!modeUnlocked(MODES.findIndex(x=>x[0]===showMode))) showMode = "play";
+
+  // 目前這一章
+  const idx = Math.min(pOf(showMode), ORDER.length - 1), curCh = +ORDER[idx].split("-")[0];
+  const n = chapDone(showMode, curCh), story = STORY.chapters[curCh] || {};
+  const cur = document.getElementById("cur");
+  cur.innerHTML = `<div class="top"><div class="ic">${moji(CHS[curCh-1].ic)}</div><div class="grow"><div class="nm">${CHS[curCh-1].nm}<span class="co">${co(curCh)}</span></div><div class="note">${story.note || ""}</div></div></div>
+    <div class="bar"><i style="width:${n/PER*100}%"></i></div>
+    <div class="prog"><span>${n} / ${PER} 關</span><button class="toggle" id="tg">${openDots ? "▾ 收起" : "▸ 選關"}</button></div>
+    <div class="dots ${openDots ? "open" : ""}"><div class="dotrow" id="dots"></div><div id="dotInfo">&nbsp;</div></div>`;
+  const dr = cur.querySelector("#dots");
+  for(let l=1;l<=PER;l++){
+    const k = `${curCh}-${l}`, i = ORDER.indexOf(k) + 1; if(!i) continue;
+    const done = i <= pOf(showMode), isCur = i === pOf(showMode) + 1, ok = S.teacher || done || isCur;
+    const el = document.createElement(ok ? "a" : "span"); el.className = "dot" + (done ? " done" : isCur ? " cur" : ok ? "" : " lock"); el.textContent = l;
+    if(ok) el.href = href(k, showMode);
+    el.onmouseenter = ()=>{ document.getElementById("dotInfo").textContent = `${k}　${CAMPAIGN[k].name}`; };
+    dr.appendChild(el);
+  }
+  document.getElementById("tg").onclick = ()=>{ openDots = !openDots; render(); };
+
+  // 其他章節
+  const ch = document.getElementById("chaps"); ch.innerHTML = "";
+  for(let c=1;c<=2;c++){ if(c===curCh) continue;
+    const r = document.createElement("div"); r.className = "row";
+    r.innerHTML = `<span class="ic">${moji(CHS[c-1].ic)}</span><span class="grow"><b>${CHS[c-1].nm}</b><span class="co">${co(c)}</span></span><span class="small">${chapDone(showMode,c)}/${PER}</span>`;
+    r.style.cursor = "pointer"; r.onclick = ()=>{ const k = `${c}-1`; location.href = href(k, showMode); }; ch.appendChild(r); }
+  const soon = document.createElement("div"); soon.className = "row soon"; soon.innerHTML = `<span class="ic">${moji("1F6A7")}</span><span class="grow">更多章節即將推出（3 章）</span>`; ch.appendChild(soon);
+}
+document.getElementById("demo").onchange = e=>{ S = JSON.parse(JSON.stringify(DEMOS[e.target.value])); showMode = S.last; openDots = false; render(); };
+document.getElementById("teacher").onclick = ()=>{ document.getElementById("demo").value = "all"; document.getElementById("demo").onchange({target:{value:"all"}}); };
+document.getElementById("reset").onclick = ()=>{ document.getElementById("demo").value = "new"; document.getElementById("demo").onchange({target:{value:"new"}}); };
+render();
+</script>
+</body>
+</html>

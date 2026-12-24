@@ -127,7 +127,7 @@ def main():
         ctx = b.new_context(viewport={"width": 1430, "height": 930}); q = ctx.new_page(); q.goto(URL + "game.html?ch=1&lv=2&mode=play"); q.wait_for_timeout(500)
         txt = q.inner_text("#coach") if q.is_visible("#coach") else ""
         labels0 = q.evaluate("[...document.querySelectorAll('#ctrlRow .lbl')].map(b=>b.dataset.label)")
-        check("第一次進來：顯示週目說明與新概念小卡，動作鍵有文字標籤", "一週目" in txt and "防火牆" in txt and "前進" in labels0 and "左轉" in labels0, f"{txt!r} {labels0}")
+        check("第一次進來：顯示週目說明與新概念小卡，動作鍵有文字標籤", "遊玩篇" in txt and "防火牆" in txt and "前進" in labels0 and "左轉" in labels0, f"{txt!r} {labels0}")
         q.click("[data-act=forward]"); q.wait_for_timeout(200)
         gone = not q.is_visible("#coach"); fwd = q.evaluate("document.querySelector('[data-act=forward]').classList.contains('lbl')"); left = q.evaluate("document.querySelector('[data-act=left]').classList.contains('lbl')")
         check("做第一個動作後小卡消失、按過的按鈕不再有標籤，沒按過的還在", gone and (not fwd) and left, f"{gone}/{fwd}/{left}")
@@ -137,7 +137,7 @@ def main():
         q = ctx.new_page(); q.add_init_script("localStorage.setItem('sp_coach_mode_command','1'); localStorage.setItem('sp_coach_wall','1')")
         q.goto(URL + "game.html?ch=1&lv=6&mode=command"); q.wait_for_timeout(500)
         txt = q.inner_text("#coach") if q.is_visible("#coach") else ""
-        check("第一次遇到鑰匙：出現鑰匙說明（一次一個新概念）", "鑰匙" in txt and "二週目" not in txt, repr(txt))
+        check("第一次遇到鑰匙：出現鑰匙說明（一次一個新概念）", "鑰匙" in txt and "指令篇" not in txt, repr(txt))
         q.close(); ctx.close()
 
         # 5d. 滲透資訊＝情報（出發前就知道的）＋探測（忍者現在感覺到的）
